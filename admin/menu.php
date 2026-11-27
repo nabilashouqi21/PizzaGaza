@@ -1,42 +1,62 @@
 <?php
-// 1. Panggil config.php dari folder luar (root)
 include '../config.php';
 
-// 2. Cek session
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// 3. Cek autentikasi admin
 if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
     header("Location: ../login.php");
     exit;
 }
+
+$success = "";
+$error = "";
+
+// PROSES EDIT MENU
+if (isset($_POST['update_menu'])) {
+    $id        = intval($_POST['id']);
+    $nama      = mysqli_real_escape_string($conn, trim($_POST['nama_menu']));
+    $deskripsi = mysqli_real_escape_string($conn, trim($_POST['deskripsi']));
+    $harga     = intval($_POST['harga']);
+    $stok      = intval($_POST['stok']);
+    $ukuran    = mysqli_real_escape_string($conn, trim($_POST['ukuran']));
+
+    if (isset($_FILES['foto']) && $_FILES['foto']['error'] == UPLOAD_ERR_OK) {
+        $namaFile   = $_FILES['foto']['name'];
+        $tmpFile    = $_FILES['foto']['tmp_name'];
+        $ext        = strtolower(pathinfo($namaFile, PATHINFO_EXTENSION));
+        $namaFotoBaru = uniqid('pizza_') . '.' . $ext;
+        
+        move_uploaded_file($tmpFile, __DIR__ . '/../assets/img/' . $namaFotoBaru);
+        
+        $query = "UPDATE menu SET nama='$nama', deskripsi='$deskripsi', harga=$harga, stok=$stok, ukuran='$ukuran', gambar='$namaFotoBaru' WHERE id=$id";
+    } else {
+        $query = "UPDATE menu SET nama='$nama', deskripsi='$deskripsi', harga=$harga, stok=$stok, ukuran='$ukuran' WHERE id=$id";
+    }
+
+    if (mysqli_query($conn, $query)) {
+        $success = "Menu berhasil diperbarui!";
+    } else {
+        $error = "Gagal memperbarui menu: " . mysqli_error($conn);
+    }
+}
+
+$result = mysqli_query($conn, "SELECT * FROM menu ORDER BY id DESC");
 ?>
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Menu - Admin Pizza Gaza</title>
-    <!-- FontAwesome Icon -->
+    <title>Kelola Menu - Pizza Gaza Admin</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { display: flex; background-color: #f4f6f9; min-height: 100vh; color: #333; }
 
-        body {
-            background-color: #f4f6f9;
-            color: #333;
-            display: flex;
-            min-height: 100vh;
-        }
-
-        /* SIDEBAR STYLES (PERSIS SEPERTI DASHBOARD ADMIN) */
+        /* SIDEBAR */
         .sidebar {
             width: 260px;
             background-color: #1a1d24;
@@ -120,200 +140,52 @@ if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
             font-weight: 500;
         }
 
-        /* MAIN CONTENT STYLES */
-        .main-content {
-            margin-left: 260px;
-            flex: 1;
-            padding: 30px;
-        }
+        /* KONTEN UTAMA */
+        .main-content { margin-left: 260px; flex-grow: 1; padding: 25px 35px; }
+        .top-nav { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 25px; }
+        .user-badge { background: #fff; padding: 6px 16px; border-radius: 20px; font-weight: bold; font-size: 13px; box-shadow: 0 2px 6px rgba(0,0,0,0.03); display: flex; align-items: center; gap: 8px; }
+        .user-avatar { background: #e53935; color: white; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 
-        /* TOPBAR STYLES */
-        .topbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 30px;
-        }
+        .header-section { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+        .header-section h2 { font-size: 22px; font-weight: 700; color: #111; }
+        .header-section p { color: #666; font-size: 13px; margin-top: 4px; }
+        .btn-tambah { background-color: #e53935; color: white; padding: 10px 18px; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 13px; box-shadow: 0 3px 8px rgba(229, 57, 53, 0.3); }
 
-        .topbar-title h2 {
-            font-size: 24px;
-            color: #111;
-            margin-bottom: 4px;
-        }
+        /* GRID KARTU MENU */
+        .pizza-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+        .pizza-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.04); display: flex; flex-direction: column; justify-content: space-between; }
+        .pizza-img { width: 100%; height: 160px; background-color: #000; overflow: hidden; }
+        .pizza-img img { width: 100%; height: 100%; object-fit: cover; }
+        .pizza-info { padding: 15px; text-align: center; flex-grow: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .pizza-title { font-size: 15px; font-weight: bold; color: #222; margin-bottom: 4px; text-transform: capitalize; }
+        .pizza-desc { font-size: 12px; color: #777; margin-bottom: 12px; line-height: 1.4; }
+        
+        .badge-container { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+        .stok-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; background-color: #e8f5e9; color: #2e7d32; }
+        .stok-badge.empty { background-color: #ffebee; color: #c62828; }
+        .ukuran-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: bold; background-color: #e3f2fd; color: #1565c0; }
+        
+        .pizza-price { font-weight: bold; color: #e53935; font-size: 15px; margin-bottom: 12px; }
 
-        .topbar-title p {
-            font-size: 13px;
-            color: #777;
-        }
+        .card-actions { display: flex; gap: 8px; }
+        .btn-action { padding: 8px; border-radius: 6px; border: none; font-size: 12px; font-weight: bold; flex: 1; text-align: center; cursor: pointer; text-decoration: none; }
+        .btn-edit { background-color: #ff9800; color: white; }
+        .btn-delete { background-color: #e53935; color: white; }
 
-        .topbar-profile {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-            background: #ffffff;
-            padding: 8px 16px;
-            border-radius: 30px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
-        }
-
-        .topbar-profile .avatar {
-            width: 32px;
-            height: 32px;
-            background-color: #e53935;
-            color: white;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 14px;
-        }
-
-        /* HERO BANNER SECTION */
-        .hero-banner {
-            background-color: #6c6c6c;
-            color: white;
-            padding: 35px;
-            border-radius: 16px;
-            margin-bottom: 30px;
-        }
-
-        .badge-tag {
-            background-color: #ffb74d;
-            color: #333;
-            padding: 6px 14px;
-            font-size: 12px;
-            font-weight: bold;
-            border-radius: 20px;
-            display: inline-block;
-            margin-bottom: 12px;
-        }
-
-        .hero-banner h1 {
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .hero-banner p {
-            font-size: 14px;
-            opacity: 0.9;
-        }
-
-        /* SEARCH BAR SECTION */
-        .search-container {
-            display: flex;
-            justify-content: center;
-            margin-bottom: 35px;
-        }
-
-        .search-box {
-            display: flex;
-            align-items: center;
-            background: #ffffff;
-            border-radius: 30px;
-            padding: 6px 8px 6px 20px;
-            width: 100%;
-            max-width: 550px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
-        }
-
-        .search-box i {
-            color: #888;
-            margin-right: 10px;
-        }
-
-        .search-box input {
-            border: none;
-            outline: none;
-            width: 100%;
-            font-size: 14px;
-        }
-
-        .search-box button {
-            background-color: #e53935;
-            color: white;
-            border: none;
-            padding: 10px 24px;
-            border-radius: 25px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.3s ease;
-        }
-
-        .search-box button:hover {
-            background-color: #d32f2f;
-        }
-
-        /* PIZZA GRID GALLERY */
-        .pizza-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 25px;
-        }
-
-        .pizza-card {
-            background: #000000;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            transition: transform 0.3s ease;
-        }
-
-        .pizza-card:hover {
-            transform: translateY(-5px);
-        }
-
-        .pizza-img {
-            width: 100%;
-            height: 220px;
-            object-fit: cover;
-            display: block;
-        }
-
-        .pizza-info {
-            padding: 15px;
-            color: white;
-        }
-
-        .pizza-info h3 {
-            font-size: 18px;
-            margin-bottom: 6px;
-        }
-
-        .pizza-info p {
-            font-size: 13px;
-            color: #aaa;
-            margin-bottom: 12px;
-        }
-
-        .pizza-bottom {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .price {
-            font-size: 16px;
-            font-weight: bold;
-            color: #ffb74d;
-        }
-
-        .btn-add {
-            background-color: #e53935;
-            color: white;
-            border: none;
-            padding: 8px 15px;
-            border-radius: 8px;
-            cursor: pointer;
-            text-decoration: none;
-            font-size: 13px;
-        }
+        /* MODAL EDIT */
+        .modal { display: none; position: fixed; z-index: 200; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; width: 100%; max-width: 450px; position: relative; }
+        .modal-header { font-size: 18px; font-weight: bold; margin-bottom: 15px; color: #111; }
+        .close-btn { position: absolute; right: 20px; top: 20px; font-size: 18px; cursor: pointer; color: #888; }
+        .form-group { margin-bottom: 12px; text-align: left; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #444; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; outline: none; }
+        .btn-save { width: 100%; background-color: #e53935; color: white; border: none; padding: 10px; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px; }
     </style>
 </head>
 <body>
 
-    <!-- SIDEBAR ADMIN (SAMA PERSIS DENGAN HIKMAH / DASHBOARD ADMIN) -->
+    <!-- SIDEBAR -->
     <aside class="sidebar">
         <div>
             <div class="sidebar-brand">
@@ -327,9 +199,12 @@ if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
             <ul class="sidebar-menu">
                 <li><a href="index.php"><i class="fa-solid fa-chart-line"></i> Dashboard</a></li>
                 <li class="active"><a href="menu.php"><i class="fa-solid fa-pizza-slice"></i> Kelola Menu</a></li>
-                <li><a href="cart.php"><i class="fa-solid fa-cart-shopping"></i> Keranjang</a></li>
+                <li><a href="keranjang.php"><i class="fa-solid fa-cart-shopping"></i> Keranjang</a></li>
                 <li><a href="pesanan.php"><i class="fa-solid fa-box"></i> Pesanan</a></li>
-                <li><a href="about.php"><i class="fa-solid fa-circle-info"></i> Tentang Kami</a></li>
+                <li><a href="laporan_penjualan.php"><i class="fa-solid fa-file-invoice-dollar"></i> Laporan Penjualan</a></li>
+                <li><a href="edit_ulasan.php"><i class="fa-solid fa-star"></i> Rating &amp; Ulasan</a></li>
+                <li><a href="kelola_artikel.php"><i class="fa-solid fa-newspaper"></i> Blog &amp; Artikel</a></li>
+                <li><a href="chat.php"><i class="fa-solid fa-comments"></i> Chat Bantuan</a></li>
                 <li><a href="../index.php" target="_blank"><i class="fa-solid fa-globe"></i> Website</a></li>
             </ul>
         </div>
@@ -339,105 +214,176 @@ if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
         </div>
     </aside>
 
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
-        <!-- TOPBAR -->
-        <header class="topbar">
-            <div class="topbar-title">
-                <h2>Kelola Menu Pizza</h2>
-                <p>Daftar menu pizza yang tersedia di sistem.</p>
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="top-nav">
+            <div class="user-badge">
+                <span class="user-avatar">A</span>
+                Administrator
             </div>
-            <div class="topbar-profile">
-                <div class="avatar">A</div>
-                <span style="font-size: 14px; font-weight: 600;"><?= htmlspecialchars($_SESSION['user']['nama'] ?? 'Admin'); ?></span>
-            </div>
-        </header>
-
-        <!-- HERO BANNER -->
-        <div class="hero-banner">
-            <span class="badge-tag">✨ Fresh & Delicious</span>
-            <h1>Pilih Pizza Favoritmu</h1>
-            <p>Pizza lezat dengan topping pilihan, dibuat fresh untuk kamu.</p>
         </div>
 
-        <!-- SEARCH BAR -->
-        <div class="search-container">
-            <form action="" method="GET" class="search-box">
-                <i class="fa-solid fa-magnifying-glass"></i>
-                <input type="text" name="cari" placeholder="Cari pizza..." value="<?= htmlspecialchars($_GET['cari'] ?? '') ?>">
-                <button type="submit">Cari</button>
+        <div class="header-section">
+            <div>
+                <h2>Kelola Menu Pizza</h2>
+                <p>Daftar menu pizza, ukuran, dan jumlah stok yang tersedia di sistem.</p>
+            </div>
+            <a href="tambah_menu.php" class="btn-tambah">+ Tambah Pizza Baru</a>
+        </div>
+
+        <?php if (!empty($success)): ?>
+            <div style="background: #d4edda; color: #155724; padding: 10px 15px; border-radius: 8px; margin-bottom: 20px; font-size: 13px;"><?= $success; ?></div>
+        <?php endif; ?>
+
+        <?php if (!empty($error)): ?>
+            <div style="background: #f8d7da; color: #721c24; padding: 10px 15px; border-radius: 8px; margin-bottom: 20px; font-size: 13px;"><?= $error; ?></div>
+        <?php endif; ?>
+
+        <!-- Grid Menu Pizza -->
+        <div class="pizza-grid">
+            <?php while ($row = mysqli_fetch_assoc($result)): 
+                $nama   = $row['nama'] ?? $row['nama_menu'] ?? 'Pizza';
+                $foto   = $row['gambar'] ?? $row['foto'] ?? 'default.jpg';
+                $stok   = $row['stok'] ?? 0;
+                $ukuran = $row['ukuran'] ?? 'Regular';
+            ?>
+                <div class="pizza-card">
+                    <div class="pizza-img">
+                        <img src="../assets/img/<?= htmlspecialchars($foto); ?>" onerror="this.src='https://via.placeholder.com/230x160?text=Pizza+Gaza';">
+                    </div>
+                    <div class="pizza-info">
+                        <div>
+                            <div class="pizza-title"><?= htmlspecialchars($nama); ?></div>
+                            <div class="pizza-desc"><?= htmlspecialchars(substr($row['deskripsi'] ?? '', 0, 45)) . '...'; ?></div>
+                        </div>
+                        <div>
+                            <div class="badge-container">
+                                <span class="ukuran-badge">📏 <?= htmlspecialchars($ukuran); ?></span>
+                                <?php if ($stok > 0): ?>
+                                    <span class="stok-badge">📦 Stok: <?= $stok; ?></span>
+                                <?php else: ?>
+                                    <span class="stok-badge empty">❌ Habis</span>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="pizza-price">Rp <?= number_format($row['harga'] ?? 0, 0, ',', '.'); ?></div>
+                            
+                            <div class="card-actions">
+                                <button type="button" class="btn-action btn-edit" onclick="openEditModal(<?= htmlspecialchars(json_encode($row)); ?>)">✏️ Edit</button>
+                                <a href="hapus_menu.php?id=<?= $row['id']; ?>" class="btn-action btn-delete" onclick="return confirm('Hapus menu ini?')">🗑️ Hapus</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endwhile; ?>
+        </div>
+    </div>
+
+    <!-- MODAL POP-UP EDIT DENGAN HARGA OTOMATIS -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeEditModal()">&times;</span>
+            <div class="modal-header">✏️ Edit Pizza & Harga Otomatis</div>
+            <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="id" id="edit_id">
+                
+                <div class="form-group">
+                    <label>Nama Pizza</label>
+                    <input type="text" name="nama_menu" id="edit_nama" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Ukuran Pizza</label>
+                    <select name="ukuran" id="edit_ukuran" required onchange="hitungHargaOtomatis()">
+                        <option value="Small">Small (-Rp 10.000)</option>
+                        <option value="Medium">Medium (+Rp 15.000)</option>
+                        <option value="Large">Large (+Rp 30.000)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Deskripsi</label>
+                    <textarea name="deskripsi" id="edit_deskripsi" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Harga (Rp) <small style="color:#e53935;">*Menyesuaikan otomatis</small></label>
+                    <input type="number" name="harga" id="edit_harga" min="1" required oninput="perbaruiHargaDasar(this.value)">
+                </div>
+
+                <div class="form-group">
+                    <label>Jumlah Stok</label>
+                    <input type="number" name="stok" id="edit_stok" min="0" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Ganti Foto (Opsional)</label>
+                    <input type="file" name="foto" accept="image/*">
+                </div>
+
+                <button type="submit" name="update_menu" class="btn-save">Simpan Perubahan</button>
             </form>
         </div>
+    </div>
 
-        <!-- PIZZA GRID GALLERY -->
-        <div class="pizza-grid">
-            <!-- Item 1 -->
-            <div class="pizza-card">
-                <img src="../assets/img/ciken bulgogi.jpeg" alt="Pizza Chicken Bulgogi" class="pizza-img" onerror="this.src='https://via.placeholder.com/300x220?text=Pizza+Supreme'">
-                <div class="pizza-info">
-                    <h3>Pizza Chicken Bulgogi</h3>
-                    <p> Pizza dengan potongan ayam panggang, bawang bombay, dan siraman saus bulgogi khas Korea yang manis gurih..</p>
-                    <div class="pizza-bottom">
-                        <span class="price">Rp 53.000</span>
-                        <a href="#" class="btn-add"><i class="fa-solid fa-pen-to-square"></i> Edit</a>
-                    </div>
-                </div>
-            </div>
+    <script>
+        let hargaDasarMaster = 0; // Menyimpan patokan harga dasar
 
-            <!-- Item 2 -->
-            <div class="pizza-card">
-                <img src="../assets/img/beef.jpeg" alt="Pizza Beef Smoked" class="pizza-img" onerror="this.src='https://via.placeholder.com/300x220?text=Pizza+Cheese'">
-                <div class="pizza-info">
-                    <h3>Pizza Beef Smoked</h3>
-                    <p>Pizza dengan lembaran daging sapi asap, saus tomat, dan keju mozzarella..</p>
-                    <div class="pizza-bottom">
-                        <span class="price">Rp 65.000</span>
-                        <a href="#" class="btn-add"><i class="fa-solid fa-pen-to-square"></i> Edit</a>
-                    </div>
-                </div>
-            </div>
+        function openEditModal(data) {
+            document.getElementById('edit_id').value = data.id;
+            document.getElementById('edit_nama').value = data.nama || data.nama_menu || '';
+            document.getElementById('edit_ukuran').value = data.ukuran || 'Small';
+            document.getElementById('edit_deskripsi').value = data.deskripsi || '';
+            
+            let hargaSekarang = parseInt(data.harga) || 0;
+            document.getElementById('edit_harga').value = hargaSekarang;
+            document.getElementById('edit_stok').value = data.stok || 0;
 
-              <!-- Item 3 -->
-            <div class="pizza-card">
-                <img src="../assets/img/cheese.jpeg" alt="Pizza Double Cheese" class="pizza-img" onerror="this.src='https://via.placeholder.com/300x220?text=Pizza+Cheese'">
-                <div class="pizza-info">
-                    <h3>Pizza Cheese</h3>
-                    <p>pizza dengan lelehan keju mozzarella dan taburan keju parmesan yang melimpah..</p>
-                    <div class="pizza-bottom">
-                        <span class="price">Rp 55.000</span>
-                        <a href="#" class="btn-add"><i class="fa-solid fa-pen-to-square"></i> Edit</a>
-                    </div>
-                </div>
-            </div>
+            let ukuranAktif = document.getElementById('edit_ukuran').value;
+            hargaDasarMaster = hitungKembaliHargaDasar(hargaSekarang, ukuranAktif);
 
-              <!-- Item 4 -->
-            <div class="pizza-card">
-                <img src="../assets/img/salmon nori.jpeg" alt="Pizza Salmon Nori" class="pizza-img" onerror="this.src='https://via.placeholder.com/300x220?text=Pizza+Cheese'">
-                <div class="pizza-info">
-                    <h3>Pizza Salmon Nori</h3>
-                    <p>pizza dengan irisan daging salmon, taburan rumput laut kering (nori), dan saus mayot.</p>
-                    <div class="pizza-bottom">
-                        <span class="price">Rp 50.000</span>
-                        <a href="#" class="btn-add"><i class="fa-solid fa-pen-to-square"></i> Edit</a>
-                    </div>
-                </div>
-            </div>
+            document.getElementById('editModal').style.display = 'flex';
+        }
 
-            <!-- Item 5 -->
-            <div class="pizza-card">
-                <img src="../assets/img/pepperoni.jpeg" alt="Pizza Pepperoni" class="pizza-img" onerror="this.src='https://via.placeholder.com/300x220?text=Pizza+Pepperoni'">
-                <div class="pizza-info">
-                    <h3>Pizza Pepperoni</h3>
-                    <p>Sosis pepperoni sapi pilihan dengan saus khas Pizza Gaza.</p>
-                    <div class="pizza-bottom">
-                        <span class="price">Rp 60.000</span>
-                        <a href="#" class="btn-add"><i class="fa-solid fa-pen-to-square"></i> Edit</a>
-                    </div>
-                </div>
-            </div>
-        </div>
+        function hitungKembaliHargaDasar(harga, ukuran) {
+            if (ukuran === 'Small') return harga + 10000;
+            if (ukuran === 'Medium') return harga - 15000;
+            if (ukuran === 'Large') return harga - 30000;
+            return harga;
+        }
 
-    </main>
+        function perbaruiHargaDasar(val) {
+            let nilai = parseInt(val) || 0;
+            let ukuranAktif = document.getElementById('edit_ukuran').value;
+            hargaDasarMaster = hitungKembaliHargaDasar(nilai, ukuranAktif);
+        }
 
+        function hitungHargaOtomatis() {
+            let ukuranBaru = document.getElementById('edit_ukuran').value;
+            let inputHarga = document.getElementById('edit_harga');
+            
+            if (hargaDasarMaster <= 0) {
+                hargaDasarMaster = parseInt(inputHarga.value) || 50000;
+            }
+
+            let hargaTarget = hargaDasarMaster;
+            if (ukuranBaru === 'Small') hargaTarget = hargaDasarMaster - 10000;
+            else if (ukuranBaru === 'Medium') hargaTarget = hargaDasarMaster + 15000;
+            else if (ukuranBaru === 'Large') hargaTarget = hargaDasarMaster + 30000;
+
+            inputHarga.value = hargaTarget > 0 ? hargaTarget : 10000;
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            var modal = document.getElementById('editModal');
+            if (event.target == modal) {
+                closeEditModal();
+            }
+        }
+    </script>
 </body>
 </html>

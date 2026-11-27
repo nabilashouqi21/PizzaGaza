@@ -7,11 +7,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (!isset($_SESSION['wishlist_pizza_gaza']) || !is_array($_SESSION['wishlist_pizza_gaza'])) {
+    $_SESSION['wishlist_pizza_gaza'] = [];
+}
+
 // 3. Ambil kata kunci pencarian dari URL
 $keyword = isset($_GET['cari']) ? trim($_GET['cari']) : '';
 
 // 4. Query data menu pizza dari database
-// Kami mencakup pencarian untuk beberapa variasi nama kolom (nama_menu, nama, deskripsi)
 if (!empty($keyword)) {
     $searchTerm = "%{$keyword}%";
     $query = "SELECT * FROM menu WHERE nama_menu LIKE '$searchTerm' OR nama LIKE '$searchTerm' OR deskripsi LIKE '$searchTerm' ORDER BY id DESC";
@@ -29,9 +32,12 @@ if (!empty($keyword)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Menu Pizza - PizzaKu</title>
+    <title>Menu Pizza - Pizza Gaza</title>
     <!-- FontAwesome Icon untuk ikon pencarian -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <style>
         * {
@@ -54,35 +60,41 @@ if (!empty($keyword)) {
             padding: 20px 80px;
             background-color: #ffffff;
             box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+            gap: 20px;
         }
 
         .navbar .logo {
             display: flex;
             align-items: center;
             gap: 10px;
-            font-size: 22px;
+            font-size: 23px;
             font-weight: bold;
             color: #d32f2f;
             text-decoration: none;
+            white-space: nowrap;
         }
 
         .navbar .nav-links {
             display: flex;
-            gap: 30px;
+            gap: 22px;
             list-style: none;
+            align-items: center;
+            flex-wrap: wrap;
         }
 
         .navbar .nav-links a {
             text-decoration: none;
-            color: #555;
+            color: #444;
             font-size: 15px;
             font-weight: 500;
+            white-space: nowrap;
             transition: color 0.3s;
         }
 
         .navbar .nav-links a:hover,
         .navbar .nav-links a.active {
-            color: #d32f2f;
+            color: #d32f2f !important;
+            font-weight: 700;
         }
 
         /* CONTAINER UTAMA */
@@ -172,7 +184,7 @@ if (!empty($keyword)) {
                 grid-template-columns: repeat(2, 1fr);
             }
             .navbar {
-                padding: 20px 30px;
+                padding: 18px 30px;
             }
         }
 
@@ -225,7 +237,7 @@ if (!empty($keyword)) {
             font-size: 13px;
             color: #777;
             line-height: 1.4;
-            margin-bottom: 15px;
+            margin-bottom: 12px;
             flex-grow: 1;
         }
 
@@ -233,10 +245,17 @@ if (!empty($keyword)) {
             font-size: 16px;
             font-weight: bold;
             color: #d32f2f;
-            margin-bottom: 15px;
+            margin-bottom: 10px;
+        }
+
+        .pizza-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
         }
 
         .btn-detail {
+            flex: 1;
             background-color: #d32f2f;
             color: white;
             text-align: center;
@@ -253,6 +272,30 @@ if (!empty($keyword)) {
             background-color: #b71c1c;
         }
 
+        .btn-wishlist {
+            width: 40px;
+            height: 40px;
+            background-color: #fff5f5;
+            color: #d32f2f;
+            border: 1px solid #ffcdd2;
+            border-radius: 10px;
+            font-size: 18px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .btn-wishlist:hover,
+        .btn-wishlist.saved {
+            background-color: #d32f2f;
+            color: #ffffff;
+            border-color: #d32f2f;
+        }
+
         .empty-state {
             grid-column: 1 / -1;
             text-align: center;
@@ -262,22 +305,149 @@ if (!empty($keyword)) {
             color: #666;
             box-shadow: 0 2px 10px rgba(0,0,0,0.03);
         }
+
+        /* CSS Footer 4 Kolom Pizza Gaza */
+        .site-footer {
+            background: linear-gradient(135deg, #121212 0%, #241111 100%);
+            color: #e2e8f0;
+            font-family: 'Poppins', sans-serif;
+            margin-top: 50px;
+            border-top: 3px solid #e53935;
+        }
+
+        .footer-container {
+            max-width: 1050px;
+            margin: 0 auto;
+            padding: 42px 20px 28px;
+            display: grid;
+            grid-template-columns: 1.4fr 1fr 1.2fr 1.2fr;
+            gap: 28px;
+        }
+
+        .footer-brand-name {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 20px;
+            font-weight: 900;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .footer-tagline {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #fca5a5;
+            margin-bottom: 8px;
+        }
+
+        .footer-desc {
+            font-size: 12.5px;
+            line-height: 1.65;
+            color: #cbd5e1;
+            margin: 0;
+        }
+
+        .footer-col h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 14px;
+        }
+
+        .footer-links {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .footer-links a {
+            color: #cbd5e1;
+            text-decoration: none;
+            font-size: 13px;
+            transition: color 0.2s ease;
+        }
+
+        .footer-links a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+
+        .footer-contact-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 12.5px;
+            color: #cbd5e1;
+        }
+
+        .footer-contact-list a {
+            color: #cbd5e1;
+            text-decoration: none;
+        }
+
+        .footer-contact-list a:hover {
+            color: #ffffff;
+            text-decoration: underline;
+        }
+
+        .footer-bottom {
+            max-width: 1050px;
+            margin: 0 auto;
+            padding: 16px 20px 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            text-align: center;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+
+        @media (max-width: 820px) {
+            .footer-container {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        @media (max-width: 520px) {
+            .footer-container {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 </head>
 <body>
 
     <!-- NAVBAR HEADER -->
     <nav class="navbar">
-        <!-- Ganti bagian logo dengan tag <img> -->
+        <?php $current_page = basename($_SERVER['PHP_SELF']); ?>
         <a href="index.php" class="logo">
-            <img src="assets/img/logo_pizza_gaza.jpg.png" alt="Logo Pizza Gaza" style="height: 35px; width: auto;">
-            Pizza Gaza
+            <img src="assets/img/logo_pizza_gaza.jpg.png" alt="Logo Pizza Gaza" style="height: 40px; width: auto;" onerror="this.style.display='none'">
+            <span>Pizza Gaza</span>
         </a>
         <ul class="nav-links">
-            <li><a href="index.php">Home</a></li>
-            <li><a href="menu.php" class="active">Menu</a></li>
-            <li><a href="keranjang.php"><i class="fa-solid fa-cart-shopping"></i> Keranjang</a></li>
-            <li><a href="logout.php">Logout</a></li>
+            <li><a href="index.php" class="<?= ($current_page == 'index.php') ? 'active' : ''; ?>">Home</a></li>
+            <li><a href="menu.php" class="<?= ($current_page == 'menu.php') ? 'active' : ''; ?>">Menu</a></li>
+            <li><a href="promo.php" class="<?= ($current_page == 'promo.php') ? 'active' : ''; ?>">Promo</a></li>
+            <li><a href="tentangkami.php" class="<?= ($current_page == 'tentangkami.php') ? 'active' : ''; ?>">Tentang Kami</a></li>
+            <li><a href="blog.php" class="<?= ($current_page == 'blog.php') ? 'active' : ''; ?>">Blog</a></li>
+            <li><a href="wishlist.php" class="<?= ($current_page == 'wishlist.php') ? 'active' : ''; ?>">Wishlist</a></li>
+            <li><a href="syaratketentuan.php" class="<?= ($current_page == 'syaratketentuan.php') ? 'active' : ''; ?>">Syarat &amp; Ketentuan</a></li>
+            <li><a href="cart.php" class="<?= ($current_page == 'cart.php' || $current_page == 'keranjang.php') ? 'active' : ''; ?>">Keranjang</a></li>
+            <li><a href="chat.php" class="<?= ($current_page == 'chat.php' || $current_page == 'bantuan.php') ? 'active' : ''; ?>">Bantuan</a></li>
+
+            <?php if (isset($_SESSION['user']) || isset($_SESSION['user_id']) || isset($_SESSION['id_user'])): ?>
+                <li><a href="pesanan.php" class="<?= ($current_page == 'pesanan.php') ? 'active' : ''; ?>">Pesanan Saya</a></li>
+                <li><a href="profile.php" class="<?= ($current_page == 'profile.php') ? 'active' : ''; ?>">Profile</a></li>
+                <li><a href="logout.php">Logout</a></li>
+            <?php else: ?>
+                <li><a href="login.php" class="<?= ($current_page == 'login.php') ? 'active' : ''; ?>">Login</a></li>
+            <?php endif; ?>
         </ul>
     </nav>
 
@@ -286,7 +456,7 @@ if (!empty($keyword)) {
         
         <!-- JUDUL HALAMAN -->
         <h2 class="page-title">
-            🍕 Semua Menu Pizza
+             Semua Menu Pizza
         </h2>
 
         <!-- FORM PENCARIAN (SEARCH BAR) -->
@@ -302,12 +472,13 @@ if (!empty($keyword)) {
         <div class="pizza-grid">
             <?php if ($result && mysqli_num_rows($result) > 0): ?>
                 <?php while ($row = mysqli_fetch_assoc($result)): 
-                    // Menyesuaikan otomatis nama kolom database
                     $nama_pizza = $row['nama_menu'] ?? $row['nama'] ?? $row['nama_pizza'] ?? 'Menu Pizza';
                     $deskripsi  = $row['deskripsi'] ?? '';
                     $harga      = $row['harga'] ?? 0;
                     $gambar     = $row['foto'] ?? $row['gambar'] ?? $row['image'] ?? 'default.jpg';
-                    $id_menu    = $row['id'] ?? $row['id_menu'] ?? 0;
+                    $id_menu    = intval($row['id'] ?? $row['id_menu'] ?? 0);
+                    $stok       = intval($row['stok'] ?? 0);
+                    $is_wishlisted = in_array($id_menu, $_SESSION['wishlist_pizza_gaza'], true);
                 ?>
                     <div class="pizza-card">
                         <div class="pizza-img-wrapper">
@@ -319,7 +490,37 @@ if (!empty($keyword)) {
                             <h3 class="pizza-title"><?= htmlspecialchars($nama_pizza); ?></h3>
                             <p class="pizza-desc"><?= htmlspecialchars($deskripsi); ?></p>
                             <div class="pizza-price">Rp <?= number_format($harga, 0, ',', '.'); ?></div>
-                            <a href="detail.php?id=<?= $id_menu; ?>" class="btn-detail">Lihat Detail</a>
+                            
+                            <!-- INDIKATOR STOK -->
+                            <div style="margin-bottom: 12px; font-size: 13px; font-weight: 600;">
+                                <?php if ($stok > 0): ?>
+                                    <span style="color: #2e7d32; background: #e8f5e9; padding: 4px 10px; border-radius: 12px; display: inline-block;">
+                                        📦 Stok: <?= $stok; ?>
+                                    </span>
+                                <?php else: ?>
+                                    <span style="color: #c62828; background: #ffebee; padding: 4px 10px; border-radius: 12px; display: inline-block;">
+                                        ❌ Stok Habis
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+
+                            <div class="pizza-actions">
+                                <a href="detail.php?id=<?= $id_menu; ?>" class="btn-detail">Lihat Detail</a>
+
+                                <!-- Ikon Love saja -->
+                                <form method="POST" action="wishlist.php" style="margin: 0;">
+                                    <input type="hidden" name="wishlist_action" value="add">
+                                    <input type="hidden" name="id" value="<?= $id_menu; ?>">
+                                    <button
+                                        type="submit"
+                                        class="btn-wishlist <?= $is_wishlisted ? 'saved' : ''; ?>"
+                                        title="<?= $is_wishlisted ? 'Sudah difavoritkan' : 'Favoritkan'; ?>"
+                                        aria-label="<?= $is_wishlisted ? 'Sudah difavoritkan' : 'Favoritkan'; ?>"
+                                    >
+                                        <?= $is_wishlisted ? '♥' : '♡'; ?>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 <?php endwhile; ?>
@@ -331,6 +532,8 @@ if (!empty($keyword)) {
         </div>
 
     </div>
+
+
 
 </body>
 </html>

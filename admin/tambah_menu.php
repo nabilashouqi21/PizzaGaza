@@ -2,6 +2,10 @@
 
 include '../config.php';
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 if (!isset($_SESSION['user'])) {
     header("Location: ../login.php");
     exit;
@@ -20,11 +24,13 @@ if (isset($_POST['simpan'])) {
     $deskripsi = trim($_POST['deskripsi']);
     $harga = intval($_POST['harga']);
     $stok = intval($_POST['stok']);
+    $ukuran = trim($_POST['ukuran']); // Ambil data ukuran dari form
 
-    // Cek data teks
+    // Cek data teks & ukuran
     if (
         empty($nama) ||
         empty($deskripsi) ||
+        empty($ukuran) ||
         $harga <= 0
     ) {
 
@@ -80,22 +86,12 @@ if (isset($_POST['simpan'])) {
             )) {
 
                 // Escape data
-                $nama = mysqli_real_escape_string(
-                    $conn,
-                    $nama
-                );
+                $nama = mysqli_real_escape_string($conn, $nama);
+                $deskripsi = mysqli_real_escape_string($conn, $deskripsi);
+                $ukuran = mysqli_real_escape_string($conn, $ukuran);
+                $namaGambar = mysqli_real_escape_string($conn, $namaGambar);
 
-                $deskripsi = mysqli_real_escape_string(
-                    $conn,
-                    $deskripsi
-                );
-
-                $namaGambar = mysqli_real_escape_string(
-                    $conn,
-                    $namaGambar
-                );
-
-                // Simpan ke database
+                // Simpan ke database (sudah termasuk kolom ukuran dan harga spesifiknya)
                 $query = mysqli_query(
                     $conn,
                     "INSERT INTO menu
@@ -103,6 +99,7 @@ if (isset($_POST['simpan'])) {
                         nama,
                         deskripsi,
                         harga,
+                        ukuran,
                         gambar,
                         stok
                     )
@@ -111,6 +108,7 @@ if (isset($_POST['simpan'])) {
                         '$nama',
                         '$deskripsi',
                         $harga,
+                        '$ukuran',
                         '$namaGambar',
                         $stok
                     )"
@@ -170,7 +168,10 @@ if (isset($_POST['simpan'])) {
 <nav class="navbar">
 
     <div class="logo">
-        🍕 PizzaKu Admin
+        <a href="index.php" style="display: flex; align-items: center; text-decoration: none; color: inherit;">
+            <img src="../assets/img/logo_pizza_gaza.jpg.png" alt="Pizza Gaza Logo" style="height: 38px; width: auto; object-fit: contain;" onerror="this.style.display='none'">
+            <span style="font-weight: bold; font-size: 20px; color: #e53935; margin-left: 8px;">Pizza Gaza Admin</span>
+        </a>
     </div>
 
     <div class="nav-menu">
@@ -227,10 +228,20 @@ if (isset($_POST['simpan'])) {
             <input
                 type="text"
                 name="nama"
-                placeholder="Contoh: Pizza Sosis"
+                placeholder="Contoh: Pizza beef"
                 required
             >
 
+        </div>
+
+        <!-- Pilihan Ukuran Pizza -->
+        <div class="form-group">
+            <label>Ukuran Pizza</label>
+            <select name="ukuran" required style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px;">
+                <option value="Small">Small (Kecil)</option>
+                <option value="Medium">Medium</option>
+                <option value="Large">Large (Besar)</option>
+            </select>
         </div>
 
 
@@ -250,10 +261,11 @@ if (isset($_POST['simpan'])) {
         </div>
 
 
+        <!-- Input Harga Sesuai Ukuran -->
         <div class="form-group">
 
             <label>
-                Harga
+                Harga (Sesuai Ukuran yang Dipilih)
             </label>
 
             <input
@@ -265,28 +277,29 @@ if (isset($_POST['simpan'])) {
             >
 
         </div>
-        <div class="form-group">
-    <label>Stok Produk</label>
-    <input
-        type="number"
-        name="stok"
-        placeholder="10"
-        min="0"
-        required
-    >
-</div>
 
         <div class="form-group">
-    <label for="gambar">Foto Produk</label>
+            <label>Stok Produk</label>
+            <input
+                type="number"
+                name="stok"
+                placeholder="10"
+                min="0"
+                required
+            >
+        </div>
 
-    <input
-        type="file"
-        id="gambar"
-        name="gambar"
-        accept="image/jpeg,image/png,image/webp"
-        required
-    >
-</div>
+        <div class="form-group">
+            <label for="gambar">Foto Produk</label>
+
+            <input
+                type="file"
+                id="gambar"
+                name="gambar"
+                accept="image/jpeg,image/png,image/webp"
+                required
+            >
+        </div>
 
 
         <button

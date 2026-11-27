@@ -13,7 +13,7 @@ if (!isset($_SESSION['user']) || $_SESSION['user']['role'] !== 'admin') {
     exit;
 }
 
-// Fungsi bantu untuk eksekusi query dengan aman jika tabel tidak ditemukan
+// Fungsi bantu untuk eksekusi query dengan aman
 function safe_query($conn, $sql) {
     try {
         return mysqli_query($conn, $sql);
@@ -27,35 +27,35 @@ $q_menu = safe_query($conn, "SELECT COUNT(*) as total FROM menu");
 $total_menu = $q_menu ? (mysqli_fetch_assoc($q_menu)['total'] ?? 0) : 0;
 
 // 2. Hitung Pelanggan
-$q_user = safe_query($conn, "SELECT COUNT(*) as total FROM users WHERE role = 'pelanggan'");
-if (!$q_user) {
+$q_user = safe_query($conn, "SELECT COUNT(*) as total FROM users WHERE role = 'pelanggan' OR role = 'customer' OR role = 'user'");
+if (!$q_user || mysqli_num_rows($q_user) == 0) {
     $q_user = safe_query($conn, "SELECT COUNT(*) as total FROM users");
 }
 $total_pelanggan = $q_user ? (mysqli_fetch_assoc($q_user)['total'] ?? 0) : 0;
 
-// 3. Hitung Pesanan
-$q_pesanan = safe_query($conn, "SELECT COUNT(*) as total FROM pesanan");
+// 3. Hitung Pesanan (Utamakan tabel orders)
+$q_pesanan = safe_query($conn, "SELECT COUNT(*) as total FROM orders");
 if (!$q_pesanan) {
-    $q_pesanan = safe_query($conn, "SELECT COUNT(*) as total FROM orders");
+    $q_pesanan = safe_query($conn, "SELECT COUNT(*) as total FROM pesanan");
 }
 $total_pesanan = $q_pesanan ? (mysqli_fetch_assoc($q_pesanan)['total'] ?? 0) : 0;
 
-// 4. Hitung Pendapatan
-$q_pendapatan = safe_query($conn, "SELECT SUM(total) as total FROM pesanan WHERE LOWER(status) = 'selesai'");
+// 4. Hitung Pendapatan (Utamakan tabel orders & kolom total)
+$q_pendapatan = safe_query($conn, "SELECT SUM(total) as total FROM orders WHERE LOWER(status) != 'batal'");
 if (!$q_pendapatan || mysqli_num_rows($q_pendapatan) == 0) {
-    $q_pendapatan = safe_query($conn, "SELECT SUM(total_harga) as total FROM orders WHERE LOWER(status) = 'selesai'");
+    $q_pendapatan = safe_query($conn, "SELECT SUM(total) as total FROM pesanan WHERE LOWER(status) != 'batal'");
 }
 $row_pendapatan = $q_pendapatan ? mysqli_fetch_assoc($q_pendapatan) : null;
 $total_pendapatan = $row_pendapatan['total'] ?? 0;
 
-// 5. Ambil 5 Pesanan Terbaru
-$q_pesanan_terbaru = safe_query($conn, "SELECT * FROM pesanan ORDER BY id DESC LIMIT 5");
-if (!$q_pesanan_terbaru) {
-    $q_pesanan_terbaru = safe_query($conn, "SELECT * FROM orders ORDER BY id DESC LIMIT 5");
+// 5. Ambil 5 Pesanan Terbaru (Utamakan tabel orders)
+$q_pesanan_terbaru = safe_query($conn, "SELECT * FROM orders ORDER BY id DESC LIMIT 5");
+if (!$q_pesanan_terbaru || mysqli_num_rows($q_pesanan_terbaru) == 0) {
+    $q_pesanan_terbaru = safe_query($conn, "SELECT * FROM pesanan ORDER BY id DESC LIMIT 5");
 }
 
-// 6. Query untuk mengambil 4 Menu Favorit / Populer
-$q_menu_populer = safe_query($conn, "SELECT * FROM menu LIMIT 4");
+// 6. Query untuk mengambil 5 Menu Favorit / Populer
+$q_menu_populer = safe_query($conn, "SELECT * FROM menu ORDER BY id DESC LIMIT 5");
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -387,7 +387,10 @@ $q_menu_populer = safe_query($conn, "SELECT * FROM menu LIMIT 4");
                 <li><a href="menu.php"><i class="fa-solid fa-pizza-slice"></i> Kelola Menu</a></li>
                 <li><a href="cart.php"><i class="fa-solid fa-cart-shopping"></i> Keranjang</a></li>
                 <li><a href="pesanan.php"><i class="fa-solid fa-box"></i> Pesanan</a></li>
-                <li><a href="about.php"><i class="fa-solid fa-circle-info"></i> Tentang Kami</a></li>
+                <li><a href="laporan_penjualan.php"><i class="fa-solid fa-file-invoice-dollar"></i> Laporan Penjualan</a></li>
+                <li><a href="edit_ulasan.php"><i class="fa-solid fa-star"></i> Rating &amp; Ulasan</a></li>
+                <li><a href="kelola_artikel.php"><i class="fa-solid fa-newspaper"></i> Blog &amp; Artikel</a></li>
+                <li><a href="chat.php"><i class="fa-solid fa-comments"></i> Chat Bantuan</a></li>
                 <li><a href="../index.php" target="_blank"><i class="fa-solid fa-globe"></i> Website</a></li>
             </ul>
         </div>
@@ -402,12 +405,12 @@ $q_menu_populer = safe_query($conn, "SELECT * FROM menu LIMIT 4");
         <!-- TOPBAR -->
         <header class="topbar">
             <div class="topbar-title">
-                <h2>Selamat datang, <?= htmlspecialchars($_SESSION['user']['nama'] ?? 'Admin'); ?>! 👋</h2>
+                <h2>Selamat datang, Administrator! 👋</h2>
                 <p>Berikut ringkasan aktivitas toko pizza hari ini.</p>
             </div>
             <div class="topbar-profile">
                 <div class="avatar">A</div>
-                <span style="font-size: 14px; font-weight: 600;"><?= htmlspecialchars($_SESSION['user']['nama'] ?? 'Admin'); ?></span>
+                <span style="font-size: 14px; font-weight: 600;">Administrator</span>
             </div>
         </header>
 
@@ -487,13 +490,13 @@ $q_menu_populer = safe_query($conn, "SELECT * FROM menu LIMIT 4");
                                     <td><?= htmlspecialchars($row['nama_pelanggan'] ?? $row['nama'] ?? 'Pelanggan'); ?></td>
                                     <td>Rp <?= number_format($row['total'] ?? $row['total_harga'] ?? 0, 0, ',', '.'); ?></td>
                                     <td>
-                                        <?php 
-                                            $st = $row['status'] ?? 'Proses';
+                                        <?php
+                                            $st = strtolower($row['status'] ?? 'pending');
                                             $badgeClass = 'badge-pending';
-                                            if ($st == 'Selesai') $badgeClass = 'badge-selesai';
-                                            if ($st == 'Diproses' || $st == 'Dikirim') $badgeClass = 'badge-proses';
+                                            if (strpos($st, 'selesai') !== false) $badgeClass = 'badge-selesai';
+                                            if (strpos($st, 'proses') !== false || strpos($st, 'kirim') !== false) $badgeClass = 'badge-proses';
                                         ?>
-                                        <span class="badge-status <?= $badgeClass; ?>"><?= htmlspecialchars($st); ?></span>
+                                        <span class="badge-status <?= $badgeClass; ?>"><?= htmlspecialchars(ucfirst($row['status'] ?? 'Pending')); ?></span>
                                     </td>
                                 </tr>
                             <?php endwhile; ?>
